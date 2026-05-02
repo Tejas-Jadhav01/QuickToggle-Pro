@@ -3,11 +3,12 @@ import addon_utils
 
 bl_info = {
     "name": "QuickToggle Pro v2.0",
-    "author": "Percy",
+    "author": "Tejas",
     "version": (2, 0),
     "blender": (5, 1, 0),
     "location": "View3D > Sidebar > QuickToggle",
     "description": "Smart Groups, Fuzzy Search, and History",
+    "made with":"AI",
     "category": "System",
 }
 
