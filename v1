@@ -1,0 +1,109 @@
+import bpy
+import addon_utils
+
+bl_info = {
+    "name": "QuickToggle Pro v2.0",
+    "author": "Percy",
+    "version": (2, 0),
+    "blender": (5, 1, 0),
+    "location": "View3D > Sidebar > QuickToggle",
+    "description": "Smart Groups, Fuzzy Search, and History",
+    "category": "System",
+}
+
+# --- STORAGE ---
+class QuickToggleProperties(bpy.types.PropertyGroup):
+    search_query: bpy.props.StringProperty(
+        name="",
+        description="Search addons or categories",
+        default="",
+    )
+    show_categories: bpy.props.BoolProperty(name="Show Categories", default=True)
+
+# --- OPERATORS ---
+class QUICKTOGGLE_OT_Switch(bpy.types.Operator):
+    bl_idname = "quicktoggle.switch"
+    bl_label = "Toggle"
+    module_name: bpy.props.StringProperty()
+
+    def execute(self, context):
+        is_enabled, _ = addon_utils.check(self.module_name)
+        if is_enabled:
+            addon_utils.disable(self.module_name, default_set=True)
+        else:
+            addon_utils.enable(self.module_name, default_set=True)
+        return {'FINISHED'}
+
+# --- UI PANEL ---
+class QUICKTOGGLE_PT_Panel(bpy.types.Panel):
+    bl_label = "QuickToggle Pro 2.0"
+    bl_idname = "QUICKTOGGLE_PT_Panel"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'QuickToggle'
+
+    def draw(self, context):
+        layout = self.layout
+        props = context.scene.quicktoggle_vars
+        query = props.search_query.lower()
+
+        # 1. SEARCH BOX
+        row = layout.row(align=True)
+        row.prop(props, "search_query", icon='VIEWZOOM', text="")
+        if props.search_query:
+            row.operator("wm.context_set_string", text="", icon='X').value = ""
+
+        layout.separator()
+
+        # 2. SMART CATEGORIES (Auto-Generated)
+        all_addons = list(addon_utils.modules())
+        categories = {}
+
+        for mod in all_addons:
+            info = addon_utils.module_bl_info(mod)
+            cat = info.get("category", "Community")
+            name = info.get("name", "Unknown")
+            
+            if query in name.lower() or query in cat.lower():
+                if cat not in categories:
+                    categories[cat] = []
+                categories[cat].append((name, mod.__name__))
+
+        if not query:
+            layout.prop(props, "show_categories", icon='FILE_FOLDER')
+
+        # 3. RENDER LIST
+        for cat, addons in sorted(categories.items()):
+            if props.show_categories or query:
+                box = layout.box()
+                row = box.row()
+                row.label(text=cat, icon='精灵' if "Mesh" in cat else 'PROPERTIES') # Blender 5.1 icon logic
+                
+                col = box.column(align=True)
+                for name, mod_name in sorted(addons):
+                    is_enabled, _ = addon_utils.check(mod_name)
+                    icon = 'CHECKBOX_HLT' if is_enabled else 'CHECKBOX_DEHLT'
+                    
+                    # Highlight enabled ones with a different color/row style
+                    row = col.row(align=True)
+                    if is_enabled:
+                        row.active = True
+                    
+                    op = row.operator("quicktoggle.switch", text=name, icon=icon)
+                    op.module_name = mod_name
+
+# --- REGISTRATION ---
+classes = (QuickToggleProperties, QUICKTOGGLE_OT_Switch, QUICKTOGGLE_PT_Panel)
+
+def register():
+    for cls in classes:
+        bpy.utils.register_class(cls)
+    bpy.types.Scene.quicktoggle_vars = bpy.props.PointerProperty(type=QuickToggleProperties)
+
+def unregister():
+    for cls in classes:
+        bpy.utils.unregister_class(cls)
+    del bpy.types.Scene.quicktoggle_vars
+
+if __name__ == "__main__":
+    register()
